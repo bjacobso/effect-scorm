@@ -1,6 +1,6 @@
 {
   "name": "effect-scorm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Effect-native primitives for reading and creating SCORM 1.2 and 2004 content packages",
   "keywords": [
     "effect",

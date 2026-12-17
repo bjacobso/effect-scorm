@@ -1,5 +1,11 @@
 # effect-scorm
 
+## 0.2.0
+
+### Minor Changes
+
+- 43a52d7: Host SCORM 1.2 and 2004 lessons with synchronous JavaScript APIs, typed Effect event streams and scoped browser controls. Add manifest grading thresholds, objective IDs, weighted quizzes, linear navigation and resumable attempts backed by memory, browser storage or a custom store.
+
 ## 0.1.0
 
 ### Minor Changes
