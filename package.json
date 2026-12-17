@@ -114,6 +114,30 @@
     "./Version": {
       "types": "./dist/Version.d.ts",
       "import": "./dist/Version.js"
+    },
+    "./Attempt": {
+      "types": "./dist/Attempt.d.ts",
+      "import": "./dist/Attempt.js"
+    },
+    "./AttemptStore": {
+      "types": "./dist/AttemptStore.d.ts",
+      "import": "./dist/AttemptStore.js"
+    },
+    "./Grading": {
+      "types": "./dist/Grading.d.ts",
+      "import": "./dist/Grading.js"
+    },
+    "./Host": {
+      "types": "./dist/Host.d.ts",
+      "import": "./dist/Host.js"
+    },
+    "./Player": {
+      "types": "./dist/Player.d.ts",
+      "import": "./dist/Player.js"
+    },
+    "./Quiz": {
+      "types": "./dist/Quiz.d.ts",
+      "import": "./dist/Quiz.js"
     }
   },
   "publishConfig": {

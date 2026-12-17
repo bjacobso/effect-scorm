@@ -141,3 +141,125 @@ export const mount = (
       });
     return { launchUrl, urlFor, handle };
   });
+
+import type { Player } from "./Player.js";
+import type { LegacyApi, ModernApi } from "./Host.js";
+import type { Version } from "./Version.js";
+
+interface ApiWindow {
+  readonly API?: LegacyApi;
+  readonly API_1484_11?: ModernApi;
+  readonly parent?: ApiWindow | null;
+  readonly opener?: ApiWindow | null;
+}
+/** Search only accessible parent and opener chains. */
+export const discover = (start: ApiWindow, version: Version) =>
+  Effect.gen(function* () {
+    const visited = new Set<ApiWindow>();
+    const search = (root: ApiWindow | null | undefined) => {
+      let current = root;
+      while (current && !visited.has(current) && visited.size < 500) {
+        visited.add(current);
+        try {
+          const api = version === "1.2" ? current.API : current.API_1484_11;
+          if (api) return api;
+          current = current.parent;
+        } catch {
+          return;
+        }
+      }
+    };
+    let api = search(start);
+    if (!api) {
+      try {
+        api = search(start.opener);
+      } catch {
+        /* The opener can be cross-origin. */
+      }
+    }
+    if (!api)
+      return yield* new PackageError({
+        path: "",
+        message: "No accessible SCORM API for " + version,
+      });
+    return api;
+  });
+
+interface Frame {
+  readonly ownerDocument: { readonly defaultView: object | null };
+  src: string;
+}
+
+/** Attach only inside an isolated, trusted player shell sharing the SCO's origin. */
+export const attach = (
+  player: Player,
+  frame: Frame,
+  mountPoint: Pick<Effect.Success<ReturnType<typeof mount>>, "urlFor">,
+) =>
+  Effect.gen(function* () {
+    const target = frame.ownerDocument.defaultView;
+    const name = player.identity.version === "1.2" ? "API" : "API_1484_11";
+    if (!target || "API" in target || "API_1484_11" in target)
+      return yield* new PackageError({
+        message: "Missing or occupied SCORM player window",
+        path: name,
+      });
+    const api = () => player.api;
+    // Keep the outgoing API reachable while the document runs its exit handlers.
+    const unload = Effect.promise(
+      () =>
+        new Promise<void>((resolve) => {
+          if (!(frame instanceof EventTarget)) {
+            frame.src = "about:blank";
+            resolve();
+            return;
+          }
+          const done = () => {
+            clearTimeout(timer);
+            frame.removeEventListener("load", done);
+            resolve();
+          };
+          const timer = setTimeout(done, 1500);
+          frame.addEventListener("load", done);
+          frame.src = "about:blank";
+        }),
+    );
+    const navigate = (target?: string | number) =>
+      Effect.gen(function* () {
+        const lesson =
+          target === undefined
+            ? player.current
+            : typeof target === "number"
+              ? player.launches[target]
+              : player.launches.find((l) => l.item.identifier === target);
+        if (!lesson || player.state === "closed")
+          return yield* new PackageError({ path: String(target), message: "Unavailable lesson" });
+        const url = yield* mountPoint.urlFor(lesson.href);
+        if (target !== undefined) {
+          yield* unload;
+          yield* player.launch(target);
+        }
+        frame.src = url.href;
+        return lesson;
+      });
+    yield* Effect.acquireRelease(
+      Effect.try({
+        try: () => Object.defineProperty(target, name, { get: api, configurable: true }),
+        catch: () => new PackageError({ path: name, message: "Could not install SCORM API" }),
+      }),
+      () =>
+        Effect.andThen(
+          unload,
+          Effect.sync(() => {
+            if (Object.getOwnPropertyDescriptor(target, name)?.get === api)
+              Reflect.deleteProperty(target, name);
+          }),
+        ),
+    );
+    yield* navigate();
+    return {
+      navigate,
+      next: Effect.suspend(() => navigate(player.index + 1)),
+      previous: Effect.suspend(() => navigate(player.index - 1)),
+    };
+  });

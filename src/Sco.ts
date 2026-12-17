@@ -1,5 +1,6 @@
 import type { Asset } from "./Asset.js";
-export interface Sco<E = never, R = never> {
+import type { Settings } from "./Item.js";
+export interface Sco<E = never, R = never> extends Settings {
   readonly identifier: string;
   readonly title: string;
   readonly launch: string;

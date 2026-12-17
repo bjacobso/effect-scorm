@@ -1,6 +1,6 @@
 # effect-scorm
 
-Read, author, inspect and preview SCORM 1.2 and SCORM 2004 content packages
+Read, author, inspect, play and grade SCORM 1.2 and SCORM 2004 content packages
 with Effect v4. The library builds on Effect XML channels and
 [effect-zip](https://github.com/bjacobso/effect-zip). All library entry points
 work without Node imports.
@@ -12,6 +12,12 @@ Open [the local preview](http://127.0.0.1:4178), choose a ZIP and pick a lesson.
 The [example](examples/preview) keeps one course in service worker memory.
 Reopen the ZIP if the browser stops the worker. Course scripts are disabled,
 so lessons that depend on JavaScript may appear blank.
+
+For **trusted courses only**, open the [interactive player](http://127.0.0.1:4179).
+It runs course JavaScript, shows runtime calls and grades, and saves attempts
+to IndexedDB. Choose the same ZIP again to resume or use New attempt to retake.
+Courses on this origin can access its stored data. Use a separate browser
+profile for testing and keep sensitive data out of the preview.
 
 ## Install
 
@@ -131,6 +137,85 @@ isolated course origin with no privileged cookies or application access.
 Keep the player API shim on that origin so the SCO can reach it. See
 [MDN's iframe sandbox guidance](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox).
 Never inject untrusted HTML or open an untrusted HTML Blob in the app origin.
+
+## Host a lesson
+
+Course JavaScript calls synchronous methods on the parent window. A score
+usually arrives through `SetValue("cmi.score.scaled", "0.9")` in SCORM 2004
+or `LMSSetValue("cmi.core.score.raw", "90")` in 1.2. Listen to the player's
+Effect stream for these calls. There is no standard DOM grade event.
+
+```ts
+import { Effect, Stream } from "effect"
+import { AttemptStore, Browser, Player } from "effect-scorm"
+
+export const play = (file: File, frame: HTMLIFrameElement, base: URL) =>
+  Effect.scoped(Effect.gen(function* () {
+    const course = yield* Browser.openFile(file)
+    const mount = yield* Browser.mount(course, base, { allowScripts: true })
+    const player = yield* Effect.acquireRelease(
+      Player.make({ course, learner: { id: "42", name: "Sam" }, attemptId: "1" }),
+      p => p.close.pipe(Effect.orDie)
+    )
+    yield* Browser.attach(player, frame, mount)
+    yield* player.events.pipe(Stream.runForEach(event => Effect.sync(() => {
+      if (event._tag === "ScoreChanged") console.log(event.score)
+      if (event._tag === "SaveFailed") console.error(event.error)
+    })))
+  })).pipe(Effect.provide(AttemptStore.indexedDB(indexedDB)))
+```
+
+Serve the mount's URLs through a service worker or HTTP server before attaching
+the frame. See the [worker](examples/preview/worker.js) and [player](examples/preview/player.js)
+for a complete example. Keep the scope alive for the player UI's lifetime.
+Use the returned controls' `next`, `previous` and `navigate(itemId)` effects to
+switch frames. Handle `NavigationRequested` in your UI. The player supports linear
+navigation, without SCORM 2004 sequencing rules or multi-SCO grade rollup.
+
+- Read `player.lesson` for score, status, time, bookmark, interactions and
+  objectives. Read `player.snapshot` for all visited lessons and the last
+  512 journal entries by default. Set `journalLimit: 0` to omit the journal.
+  The live stream is bounded and slow subscribers can miss events.
+- A successful synchronous commit queues a save. Await `player.flush` for
+  confirmation or `player.save` to capture and retry. Without a store, pass the
+  snapshot back as `attempt` to resume. Protect stored answers and suspend data.
+- Supply `AttemptStore.memory`, `AttemptStore.localStorage(localStorage)` or
+  `AttemptStore.layer({ load, save })` for a custom backend. Use a distinct
+  `courseId` per revision and a fresh `attemptId` per retake.
+  `AttemptStore.history(identities)` loads saved attempts in the given order.
+
+## Grading and quizzes
+
+Set `grading: { masteryScore: 80 }` on a 1.2 SCO. For 2004 use
+`grading: { passingScore: 0.8, completionThreshold: 1 }`. When the relevant
+measure is present, the host compares it with the threshold. In 2004,
+progress controls completion and scaled score controls success independently.
+Use `Player.make`'s `policy` to override manifest thresholds and
+`Grading.meets` to check application requirements. Client-reported results
+can be modified by the learner. Verify high-stakes assessments on a server.
+
+```ts
+import { Effect } from "effect"
+import { Browser, Quiz, Runtime } from "effect-scorm"
+
+// Inside the SCO, after the learner submits the form
+const submit = Effect.gen(function* () {
+  const version = "2004 4th Edition"
+  const api = yield* Browser.discover(window, version)
+  const quiz = { questions: [{
+    id: "q1", prompt: "Which number is even?", correct: "b",
+    options: [{ id: "a", label: "3" }, { id: "b", label: "4" }]
+  }] }
+  return yield* Runtime.session(Quiz.submit(version, quiz, { q1: "b" }))
+    .pipe(Effect.provide(Runtime.layer(api)))
+})
+```
+
+`Quiz.grade` evaluates weighted questions locally. Multiple selections must
+match exactly in any order. `Quiz.submit` also writes interactions, a raw score
+out of 100, status and a commit. Use it directly within an existing session.
+The quiz result uses points earned and possible, with a default passing
+fraction of 0.8. Align that fraction with the host's passing policy.
 
 ## Runtime client
 

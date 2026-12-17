@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SCORM runtime inspector</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1500px;
+      padding: 22px;
+      font: 16px/1.45 system-ui;
+      color: #173c38;
+      background: #f3f6f4;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 0;
+    }
+    p {
+      margin: 0.35em 0 1em;
+    }
+    nav,
+    header,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      max-width: 100%;
+    }
+    button,
+    input::file-selector-button,
+    select {
+      background: white;
+      border: 1px solid #bdceca;
+      padding: 8px 12px;
+      border-radius: 6px;
+      color: inherit;
+    }
+    button,
+    input::file-selector-button {
+      cursor: pointer;
+    }
+    input::file-selector-button {
+      background: #135b53;
+      color: white;
+      margin-right: 10px;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    article,
+    aside {
+      min-width: 0;
+      background: white;
+      border-radius: 10px;
+      border: 1px solid #d9e2de;
+      padding: 16px;
+    }
+    iframe {
+      display: block;
+      border: 0;
+      width: 100%;
+      height: 66vh;
+      margin-top: 12px;
+    }
+    select {
+      flex: 1;
+      min-width: 100px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    progress {
+      width: 100%;
+      accent-color: #14675a;
+    }
+    ol {
+      font: 12px/1.6 monospace;
+      list-style: none;
+      padding: 0;
+      max-height: 35vh;
+      overflow: auto;
+    }
+    li {
+      padding: 6px 0;
+      border-top: 1px solid #e1e8e6;
+      overflow-wrap: anywhere;
+    }
+    output {
+      display: block;
+      font-size: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 850px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      body {
+        padding: 12px;
+      }
+      iframe {
+        height: 52vh;
+      }
+    }
+  </style>
+  <h1>SCORM runtime inspector</h1>
+  <p>
+    Choose a trusted ZIP only. Course scripts run here and can access this origin’s saved attempts.
+    Records stay in this browser.
+  </p>
+  <header>
+    <input type="file" accept=".zip" aria-label="Trusted course ZIP" disabled /><button
+      id="retry"
+      disabled
+    >
+      New attempt</button
+    ><button id="save" disabled>Save</button><button id="full" disabled>Fullscreen</button>
+  </header>
+  <output>Starting player…</output>
+  <main>
+    <article>
+      <nav>
+        <button id="prev" disabled>Previous</button
+        ><select aria-label="Lesson" disabled></select
+        ><button id="next" disabled>Next</button>
+      </nav>
+      <iframe title="Course" allowfullscreen></iframe>
+    </article>
+    <aside>
+      <h2>Current lesson</h2>
+      <dl>
+        <dt>Attempt</dt>
+        <dd id="attempt">—</dd>
+        <dt>Session</dt>
+        <dd id="session">—</dd>
+        <dt>Completion</dt>
+        <dd id="completion">—</dd>
+        <dt>Success</dt>
+        <dd id="success">—</dd>
+        <dt>Score</dt>
+        <dd id="score">—</dd>
+        <dt>Bookmark</dt>
+        <dd id="bookmark">—</dd>
+        <dt>Interactions</dt>
+        <dd id="answers">—</dd>
+        <dt>Time</dt>
+        <dd id="time">—</dd>
+      </dl>
+      <progress max="1" value="0" aria-label="Progress"></progress>
+      <h2>Runtime events</h2>
+      <ol aria-live="polite"></ol>
+    </aside>
+  </main>
+  <script type="module" src="/player.js"></script>
+</html>

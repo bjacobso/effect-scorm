@@ -13,14 +13,14 @@ self.addEventListener("message", (event) => {
   const load = Effect.gen(function* () {
     const course = yield* Browser.openFile(event.data);
     const launches = yield* Sequencing.linear(course.manifest);
-    mounted = yield* Browser.mount(course, base);
+    mounted = yield* Browser.mount(course, base, { allowScripts: self.location.port === "4179" });
     return yield* Effect.forEach(launches, ({ item, href }) =>
       Effect.map(mounted.urlFor(href), (url) => ({ title: item.title, url: url.href })),
     );
   });
   event.waitUntil(
     Effect.runPromise(load).then(
-      (items) => port.postMessage({ items }),
+      (items) => port.postMessage({ items, base: base.href }),
       (error) => port.postMessage({ error: String(error) }),
     ),
   );

@@ -7,6 +7,7 @@ import { Resource } from "./Resource.js";
 import { Version } from "./Version.js";
 import type { Item } from "./Item.js";
 import { getter } from "./Codec.js";
+import { validPolicy } from "./Grading.js";
 export type { Item, Organization, Resource, Version };
 
 export const Manifest = Schema.Struct({
@@ -110,6 +111,26 @@ export const validate = (manifest: Manifest) =>
     function visit(item: Item, depth: number) {
       if (depth > 128) invalid("Item nesting exceeds 128 levels");
       register(item.identifier);
+      const objectiveIds = [
+        ...(item.primaryObjective === undefined ? [] : [item.primaryObjective]),
+        ...(item.objectives ?? []),
+      ];
+      if (
+        objectiveIds.length &&
+        (manifest.version === "1.2" ||
+          objectiveIds.some((id) => !id.trim()) ||
+          new Set(objectiveIds).size !== objectiveIds.length)
+      )
+        invalid("Invalid objective identifiers: " + item.identifier);
+      if (
+        item.grading &&
+        (!validPolicy(item.grading) ||
+          (manifest.version === "1.2"
+            ? item.grading.passingScore !== undefined ||
+              item.grading.completionThreshold !== undefined
+            : item.grading.masteryScore !== undefined))
+      )
+        invalid("Invalid grading policy for " + item.identifier);
       if (!item.title.trim()) invalid("Missing item title: " + item.identifier);
       if (item.identifierref !== undefined) {
         if (manifest.version !== "1.2" && item.items?.length)
@@ -153,11 +174,51 @@ const base = (e: Element) => {
   if (value && !value.endsWith("/")) invalid("Expected directory xml:base");
   return value;
 };
+const imsss = "http://www.imsglobal.org/xsd/imsss";
+const extension = (e: Element | undefined, ns: string, name: string) =>
+  e?.children.find(
+    (c): c is Element => typeof c !== "string" && c.namespace === ns && c.localName === name,
+  );
+const textOf = (e: Element | undefined) =>
+  e?.children
+    .filter((c) => typeof c === "string")
+    .join("")
+    .trim();
 function parseItem(e: Element): Item {
   const { identifierref, parameters } = e.attributes;
   const items = children(e, "item").map(parseItem);
+  const isLegacy = e.namespace === legacy.cp;
+  const adl = isLegacy ? legacy.adl : modern.adl;
+  const launchData = extension(e, adl, isLegacy ? "datafromlms" : "dataFromLMS")
+    ?.children.filter((c) => typeof c === "string")
+    .join("");
+  const mastery = isLegacy ? textOf(extension(e, adl, "masteryscore")) : undefined;
+  const threshold = extension(e, adl, "completionThreshold");
+  const completion =
+    threshold?.attributes.completedByMeasure === "true" ||
+    threshold?.attributes.completedByMeasure === "1"
+      ? (threshold.attributes.minProgressMeasure ?? "1")
+      : textOf(threshold);
+  const group = extension(extension(e, imsss, "sequencing"), imsss, "objectives");
+  const objective = extension(group, imsss, "primaryObjective");
+  const primaryObjective = objective?.attributes.objectiveID;
+  const objectives = group ? children(group, "objective").map((o) => attr(o, "objectiveID")) : [];
+  const passing =
+    objective?.attributes.satisfiedByMeasure === "true" ||
+    objective?.attributes.satisfiedByMeasure === "1"
+      ? (textOf(extension(objective, imsss, "minNormalizedMeasure")) ?? "1")
+      : undefined;
+  const grading = {
+    ...(mastery && { masteryScore: Number(mastery) }),
+    ...(completion && { completionThreshold: Number(completion) }),
+    ...(passing && { passingScore: Number(passing) }),
+  };
   return {
     identifier: attr(e, "identifier"),
+    ...(launchData !== undefined && { launchData }),
+    ...(primaryObjective !== undefined && { primaryObjective }),
+    ...(objectives.length > 0 && { objectives }),
+    ...(Object.keys(grading).length && { grading }),
     title: content(e, "title"),
     ...(identifierref !== undefined && { identifierref }),
     ...(parameters !== undefined && { parameters }),
@@ -231,8 +292,45 @@ const element = (
   children: Element["children"] = [],
 ): Element => ({ name, attributes, children });
 const title = (value: string) => element("title", {}, [value]);
-function itemXml(item: Item): Element {
+function itemXml(item: Item, version: Version): Element {
   const { identifier, identifierref, parameters } = item;
+  const extra: Element[] = [];
+  const { masteryScore, completionThreshold, passingScore } = item.grading ?? {};
+  if (item.launchData !== undefined)
+    extra.push(
+      element(version === "1.2" ? "adlcp:datafromlms" : "adlcp:dataFromLMS", {}, [item.launchData]),
+    );
+  if (masteryScore !== undefined)
+    extra.push(element("adlcp:masteryscore", {}, [String(masteryScore)]));
+  if (completionThreshold !== undefined)
+    extra.push(
+      version === "2004 4th Edition"
+        ? element("adlcp:completionThreshold", {
+            completedByMeasure: "true",
+            minProgressMeasure: String(completionThreshold),
+          })
+        : element("adlcp:completionThreshold", {}, [String(completionThreshold)]),
+    );
+  if (passingScore !== undefined || item.primaryObjective || item.objectives?.length)
+    extra.push(
+      element("imsss:sequencing", { "xmlns:imsss": imsss }, [
+        element("imsss:objectives", {}, [
+          element(
+            "imsss:primaryObjective",
+            {
+              ...(item.primaryObjective && { objectiveID: item.primaryObjective }),
+              ...(passingScore !== undefined && { satisfiedByMeasure: "true" }),
+            },
+            passingScore !== undefined
+              ? [element("imsss:minNormalizedMeasure", {}, [String(passingScore)])]
+              : [],
+          ),
+          ...(item.objectives ?? []).map((objectiveID) =>
+            element("imsss:objective", { objectiveID }),
+          ),
+        ]),
+      ]),
+    );
   return element(
     "item",
     {
@@ -240,7 +338,7 @@ function itemXml(item: Item): Element {
       ...(identifierref && { identifierref }),
       ...(parameters !== undefined && { parameters }),
     },
-    [title(item.title), ...(item.items ?? []).map(itemXml)],
+    [title(item.title), ...(item.items ?? []).map((child) => itemXml(child, version)), ...extra],
   );
 }
 export const serializeManifest = (manifest: Manifest) =>
@@ -261,7 +359,7 @@ export const serializeManifest = (manifest: Manifest) =>
           manifest.organizations.map((o) =>
             element("organization", { identifier: o.identifier }, [
               title(o.title),
-              ...o.items.map(itemXml),
+              ...o.items.map((item) => itemXml(item, manifest.version)),
             ]),
           ),
         ),
