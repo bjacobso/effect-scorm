@@ -1,0 +1,91 @@
+{
+  "name": "effect-scorm",
+  "version": "0.0.0",
+  "description": "Effect-native primitives for reading and creating SCORM 1.2 and 2004 content packages",
+  "keywords": [
+    "effect",
+    "elearning",
+    "imsmanifest",
+    "scorm",
+    "typescript",
+    "zip"
+  ],
+  "homepage": "https://github.com/bjacobso/effect-scorm#readme",
+  "bugs": {
+    "url": "https://github.com/bjacobso/effect-scorm/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bjacobso/effect-scorm.git"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./Diagnostic": {
+      "types": "./dist/Diagnostic.d.ts",
+      "import": "./dist/Diagnostic.js"
+    },
+    "./Manifest": {
+      "types": "./dist/Manifest.d.ts",
+      "import": "./dist/Manifest.js"
+    },
+    "./Reader": {
+      "types": "./dist/Reader.d.ts",
+      "import": "./dist/Reader.js"
+    },
+    "./Writer": {
+      "types": "./dist/Writer.d.ts",
+      "import": "./dist/Writer.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "oxfmt --write src test package.json tsconfig.json tsconfig.build.json tsdown.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
+    "format:check": "oxfmt --check src test package.json tsconfig.json tsconfig.build.json tsdown.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
+    "lint": "oxlint --deny-warnings src test",
+    "lint:fix": "pnpm lint --fix",
+    "check": "turbo run typecheck lint format:check test",
+    "prepublishOnly": "pnpm check",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && changeset publish"
+  },
+  "dependencies": {
+    "effect-zip": "0.0.0"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@types/node": "26.6.11",
+    "effect": "4.2.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "rolldown": "^1.4.0",
+    "tsdown": "0.23.8",
+    "turbo": "2.11.13",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@10.20.0"
+}
