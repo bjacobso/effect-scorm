@@ -13,9 +13,11 @@ The [example](examples/preview) keeps one course in service worker memory.
 Reopen the ZIP if the browser stops the worker. Course scripts are disabled,
 so lessons that depend on JavaScript may appear blank.
 
-To install the library before its first npm release, run `pnpm build && pnpm pack`
-and add the tarball to your application with
-`pnpm add ./effect-scorm-0.0.0.tgz effect@^4.2.0`.
+## Install
+
+```sh
+pnpm add effect-scorm effect@^4.2.0
+```
 
 ## Author a course
 
@@ -202,6 +204,16 @@ manifest budget is 16 MiB, in addition to Effect XML and effect-zip limits.
 Node 22.12+ and pnpm 10.20. Run `pnpm check` for build, types, formatting,
 lint and Vitest. See [consumer tests](test/consumer.test.ts) and
 [browser tests](test/browser.test.ts).
+
+## Releases
+
+Run `pnpm changeset` with each user-facing change and commit the generated
+Markdown file. Choose a patch for fixes or a minor for new features.
+On pushes to main, [Release](.github/workflows/release.yml) runs the checks
+and opens or updates a **Version Packages** pull request. Review the version
+and changelog, then merge to publish to npm and create a GitHub release.
+The workflow uses npm trusted publishing from `bjacobso/effect-scorm`
+through `release.yml`.
 
 ## License
 
