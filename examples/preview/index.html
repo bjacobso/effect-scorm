@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SCORM preview</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 16px system-ui;
+      color: #182f32;
+      background: #f5f7f5;
+    }
+    main {
+      max-width: 1280px;
+      margin: auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0 0 8px;
+    }
+    p {
+      margin: 0 0 20px;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    select,
+    input {
+      font: inherit;
+      max-width: 100%;
+    }
+    select,
+    input::file-selector-button {
+      padding: 8px 14px;
+      background: #fff;
+      border: 1px solid #b7c8c8;
+      border-radius: 6px;
+    }
+    input::file-selector-button {
+      background: #135b53;
+      color: white;
+      cursor: pointer;
+      margin-right: 12px;
+    }
+    iframe {
+      display: block;
+      background: white;
+      border: 1px solid #b7c8c8;
+      width: 100%;
+      height: 72vh;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+    output {
+      display: block;
+      margin-top: 12px;
+      color: #425b5b;
+    }
+  </style>
+  <main>
+    <h1>SCORM preview</h1>
+    <p>Open a local ZIP to view its pages. Course scripts are disabled.</p>
+    <nav>
+      <input type="file" accept=".zip" aria-label="Course ZIP" disabled />
+      <select aria-label="Lesson" hidden></select>
+    </nav>
+    <output>Starting local preview…</output>
+    <iframe title="Lesson preview" sandbox="allow-same-origin"></iframe>
+  </main>
+  <script type="module">
+    const file = document.querySelector("input");
+    const select = document.querySelector("select");
+    const status = document.querySelector("output");
+    const frame = document.querySelector("iframe");
+    select.onchange = () => {
+      frame.src = select.value;
+    };
+    try {
+      await navigator.serviceWorker.register("/worker.js", { type: "module" });
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller)
+        await new Promise((resolve) =>
+          navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }),
+        );
+      status.textContent = "Choose a ZIP to begin.";
+      file.disabled = false;
+      file.onchange = () => {
+        if (!file.files.length) return;
+        file.disabled = true;
+        status.textContent = "Opening course…";
+        select.hidden = true;
+        frame.src = "about:blank";
+        const channel = new MessageChannel();
+        channel.port1.onmessage = ({ data }) => {
+          file.disabled = false;
+          if (data.error) {
+            status.textContent = data.error;
+            return;
+          }
+          select.replaceChildren(...data.items.map((item) => new Option(item.title, item.url)));
+          select.hidden = false;
+          status.textContent = "Use the lesson menu to navigate.";
+          frame.src = select.value;
+        };
+        navigator.serviceWorker.controller.postMessage(file.files[0], [channel.port2]);
+        file.value = "";
+      };
+    } catch (error) {
+      status.textContent = String(error);
+    }
+  </script>
+</html>

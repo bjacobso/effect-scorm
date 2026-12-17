@@ -46,6 +46,74 @@
     "./Writer": {
       "types": "./dist/Writer.d.ts",
       "import": "./dist/Writer.js"
+    },
+    "./Asset": {
+      "types": "./dist/Asset.d.ts",
+      "import": "./dist/Asset.js"
+    },
+    "./AssetResolver": {
+      "types": "./dist/AssetResolver.d.ts",
+      "import": "./dist/AssetResolver.js"
+    },
+    "./Browser": {
+      "types": "./dist/Browser.d.ts",
+      "import": "./dist/Browser.js"
+    },
+    "./Cmi": {
+      "types": "./dist/Cmi.d.ts",
+      "import": "./dist/Cmi.js"
+    },
+    "./Course": {
+      "types": "./dist/Course.d.ts",
+      "import": "./dist/Course.js"
+    },
+    "./Identifier": {
+      "types": "./dist/Identifier.d.ts",
+      "import": "./dist/Identifier.js"
+    },
+    "./Item": {
+      "types": "./dist/Item.d.ts",
+      "import": "./dist/Item.js"
+    },
+    "./Limits": {
+      "types": "./dist/Limits.d.ts",
+      "import": "./dist/Limits.js"
+    },
+    "./Organization": {
+      "types": "./dist/Organization.d.ts",
+      "import": "./dist/Organization.js"
+    },
+    "./Path": {
+      "types": "./dist/Path.d.ts",
+      "import": "./dist/Path.js"
+    },
+    "./Resource": {
+      "types": "./dist/Resource.d.ts",
+      "import": "./dist/Resource.js"
+    },
+    "./Runtime": {
+      "types": "./dist/Runtime.d.ts",
+      "import": "./dist/Runtime.js"
+    },
+    "./Scorm": {
+      "types": "./dist/Scorm.d.ts",
+      "import": "./dist/Scorm.js"
+    },
+    "./Sco": {
+      "types": "./dist/Sco.d.ts",
+      "import": "./dist/Sco.js"
+    },
+    "./Sequencing": {
+      "types": "./dist/Sequencing.d.ts",
+      "import": "./dist/Sequencing.js"
+    },
+    "./Validation": {
+      "types": "./dist/Validation.d.ts",
+      "import": "./dist/Validation.js"
+    },
+    "./Version": {
+      "types": "./dist/Version.d.ts",
+      "import": "./dist/Version.js"
     }
   },
   "publishConfig": {
@@ -56,15 +124,16 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "format": "oxfmt --write src test package.json tsconfig.json tsconfig.build.json tsdown.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
-    "format:check": "oxfmt --check src test package.json tsconfig.json tsconfig.build.json tsdown.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
-    "lint": "oxlint --deny-warnings src test",
+    "format": "oxfmt --write src test examples package.json tsconfig.json tsconfig.build.json tsdown.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
+    "format:check": "oxfmt --check src test examples package.json tsconfig.json tsconfig.build.json tsdown.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
+    "lint": "oxlint --deny-warnings src test examples",
     "lint:fix": "pnpm lint --fix",
     "check": "turbo run typecheck lint format:check test",
     "prepublishOnly": "pnpm check",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "pnpm build && changeset publish"
+    "release": "pnpm build && changeset publish",
+    "preview": "pnpm build && node examples/preview/server.mjs"
   },
   "dependencies": {
     "effect-zip": "0.0.0"

@@ -1,17 +1,33 @@
 export * as Diagnostic from "./Diagnostic.js";
 export * as Manifest from "./Manifest.js";
-export {
-  parseManifest,
-  serializeManifest,
-  singleSco,
-  validate,
-  type Item,
-  type Resource,
-  type Organization,
-  type Version,
-} from "./Manifest.js";
+export { parseManifest, serializeManifest, singleSco, validate } from "./Manifest.js";
 export { resolveHref } from "./Package.js";
 export * as Reader from "./Reader.js";
 export { openScorm, type ScormPackage } from "./Reader.js";
 export * as Writer from "./Writer.js";
 export { createScorm, createScormStream } from "./Writer.js";
+export * as Asset from "./Asset.js";
+export * as AssetResolver from "./AssetResolver.js";
+export * as Browser from "./Browser.js";
+export * as Cmi from "./Cmi.js";
+export * as Course from "./Course.js";
+export * as Identifier from "./Identifier.js";
+import * as ItemModule from "./Item.js";
+export const Item = ItemModule;
+export type Item = ItemModule.Item;
+export * as Limits from "./Limits.js";
+import * as OrganizationModule from "./Organization.js";
+export const Organization = OrganizationModule;
+export type Organization = OrganizationModule.Organization;
+export * as Path from "./Path.js";
+import * as ResourceModule from "./Resource.js";
+export const Resource = ResourceModule;
+export type Resource = ResourceModule.Resource;
+export * as Runtime from "./Runtime.js";
+export * as Scorm from "./Scorm.js";
+export * as Sco from "./Sco.js";
+export * as Sequencing from "./Sequencing.js";
+export * as Validation from "./Validation.js";
+import * as VersionModule from "./Version.js";
+export const Version = VersionModule;
+export type Version = VersionModule.Version;

@@ -1,35 +1,33 @@
-import { Effect, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { Xml } from "effect/encoding";
 import { ManifestError } from "./Diagnostic.js";
+import { Name } from "./Identifier.js";
+import { Organization } from "./Organization.js";
+import { Resource } from "./Resource.js";
+import { Version } from "./Version.js";
+import type { Item } from "./Item.js";
+import { getter } from "./Codec.js";
+export type { Item, Organization, Resource, Version };
 
-export type Version = "1.2" | "2004 2nd Edition" | "2004 3rd Edition" | "2004 4th Edition";
-export interface Item {
-  readonly identifier: string;
-  readonly title: string;
-  readonly identifierref?: string;
-  readonly parameters?: string;
-  readonly items?: readonly Item[];
-}
-export interface Organization {
-  readonly identifier: string;
-  readonly title: string;
-  readonly items: readonly Item[];
-}
-export interface Resource {
-  readonly identifier: string;
-  readonly scormType: "sco" | "asset";
-  readonly href?: string;
-  readonly files: readonly string[];
-  readonly dependencies?: readonly string[];
-}
-export interface Manifest {
-  readonly identifier: string;
-  readonly version: Version;
-  readonly defaultOrganization: string;
-  readonly organizations: readonly Organization[];
-  readonly resources: readonly Resource[];
-}
-
+export const Manifest = Schema.Struct({
+  identifier: Name,
+  version: Version,
+  defaultOrganization: Name,
+  organizations: Schema.Array(Organization),
+  resources: Schema.Array(Resource),
+});
+export type Manifest = typeof Manifest.Type;
+export const defaultOrganization = (manifest: Manifest) =>
+  Effect.fromNullishOr(
+    manifest.organizations.find((o) => o.identifier === manifest.defaultOrganization),
+  ).pipe(
+    Effect.mapError(
+      () =>
+        new ManifestError({
+          message: "Unknown default organization: " + manifest.defaultOrganization,
+        }),
+    ),
+  );
 const legacy = {
   cp: "http://www.imsproject.org/xsd/imscp_rootv1p1p2",
   adl: "http://www.adlnet.org/xsd/adlcp_rootv1p2",
@@ -84,24 +82,17 @@ const checked = <A>(run: () => A) =>
         : new ManifestError({ message: "Invalid manifest", cause }),
   });
 
-function versionOf(value: string): Version {
-  switch (value) {
-    case "1.2":
-    case "2004 2nd Edition":
-    case "2004 3rd Edition":
-    case "2004 4th Edition":
-      return value;
-    default:
-      return invalid("Unsupported SCORM version: " + value);
-  }
-}
+const isVersion = Schema.is(Version);
+const isName = Schema.is(Name);
+const versionOf = (value: string): Version =>
+  isVersion(value) ? value : invalid("Unsupported SCORM version: " + value);
 
 export const validate = (manifest: Manifest) =>
   checked(() => {
     versionOf(manifest.version);
     const ids = new Set<string>();
     function register(id: string) {
-      if (!/^[\p{L}_][\p{L}\p{M}\p{N}_.-]*$/u.test(id)) invalid("Invalid identifier: " + id);
+      if (!isName(id)) invalid("Invalid identifier: " + id);
       if (ids.has(id)) invalid("Duplicate identifier: " + id);
       ids.add(id);
     }
@@ -121,6 +112,8 @@ export const validate = (manifest: Manifest) =>
       register(item.identifier);
       if (!item.title.trim()) invalid("Missing item title: " + item.identifier);
       if (item.identifierref !== undefined) {
+        if (manifest.version !== "1.2" && item.items?.length)
+          invalid("SCORM 2004 cluster references a resource: " + item.identifier);
         if (!resources.get(item.identifierref)?.href)
           invalid("Unknown or unlaunchable resource: " + item.identifierref);
       } else if (!item.items?.length) invalid("Leaf item needs identifierref: " + item.identifier);
@@ -216,7 +209,7 @@ function fromXml(root: Element): Manifest {
   };
 }
 
-export const parseManifest = (xml: string | Uint8Array) =>
+export const parseDocument = (xml: string | Uint8Array) =>
   Effect.gen(function* () {
     const options = { namespaces: "strict", maxDepth: 160 } as const;
     const events =
@@ -227,8 +220,9 @@ export const parseManifest = (xml: string | Uint8Array) =>
       Stream.pipeThroughChannel(Xml.elements<Xml.XmlError>(["*"])),
       Stream.runCollect,
     );
-    const model = yield* checked(() => fromXml(roots[0]!));
-    return yield* validate(model);
+    const root = roots[0]!;
+    const manifest = yield* checked(() => fromXml(root));
+    return { root, manifest };
   });
 
 const element = (
@@ -300,3 +294,12 @@ export const serializeManifest = (manifest: Manifest) =>
     );
     return chunks.join("");
   });
+
+export const parseManifest = (xml: string | Uint8Array) =>
+  Effect.flatMap(parseDocument(xml), ({ manifest }) => validate(manifest));
+export const FromXml = Schema.String.pipe(
+  Schema.decodeTo(Manifest, {
+    decode: getter((xml: string) => parseManifest(xml)),
+    encode: getter(serializeManifest),
+  }),
+);
